@@ -1,6 +1,10 @@
 # KasDesa
 
-Website kas desa berbahasa Indonesia. Frontend Next.js terhubung ke API server dan database SQLite.
+Proyek portofolio pengelolaan kas desa dengan web Next.js dan aplikasi Android native (Kotlin, Jetpack Compose). Keduanya memakai API dan database SQLite yang sama.
+
+**Alur demo:** warga mengajukan pembayaran ke bendahara. Tagihan berstatus **Menunggu** sampai bendahara mengonfirmasi penerimaan. Warga kemudian melihat status **Lunas** dan saldo kas diperbarui. Pembayaran online tidak tersedia.
+
+[Unduh APK demo Android 8.0+](https://github.com/jidanaw1234/kas-desa/releases/tag/android-v1.0) · [Panduan menghubungkan APK ke backend lokal](android/README.md). Jalankan backend dengan data contoh sebelum masuk ke aplikasi.
 
 ## Menjalankan lokal
 
