@@ -143,6 +143,9 @@ fun KasScreen() {
       }
     } else {
       val current = data!!
+      androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        run { reload() }
+      }
       val user = current.getJSONObject("user")
       val rows = current.items("rows").asReversed()
       val isTreasurer = user.optString("role") == "Bendahara"
@@ -190,13 +193,23 @@ fun KasScreen() {
                     if (!isTreasurer && canRequestPayment(user.optInt("id"), row.optInt("userId"), row.optString("status"))) {
                       TextButton(enabled = !busy && refreshWarning.isEmpty(), onClick = { run { mutate("payments", JSONObject().put("id", row.optInt("id")).put("method", "Bendahara")) } }) { Text("Ajukan bayar ke bendahara") }
                     }
-                    if (isTreasurer && row.optString("status") in listOf("Menunggu", "Belum bayar")) {
+                    val onlinePending = row.optString("method") == "Midtrans" && row.optString("status") == "Menunggu"
+                    if (!isTreasurer && current.optBoolean("onlinePayments") && (onlinePending || row.optString("status") == "Belum bayar")) {
+                      TextButton(enabled = !busy && refreshWarning.isEmpty(), onClick = { run {
+                        val result = api.post("payments/checkout", JSONObject().put("id", row.getInt("id")))
+                        if (result.optBoolean("refresh")) { reload(); return@run }
+                        val uri = android.net.Uri.parse(result.getString("url"))
+                        require(uri.scheme == "https" && uri.host in setOf("app.midtrans.com", "app.sandbox.midtrans.com") && uri.userInfo == null && uri.port == -1)
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri))
+                      } }) { Text(if (onlinePending) "Lanjutkan pembayaran" else "Bayar online") }
+                    }
+                    if (isTreasurer && row.optString("method") != "Midtrans" && row.optString("status") in listOf("Menunggu", "Belum bayar")) {
                       TextButton(enabled = !busy && refreshWarning.isEmpty(), onClick = { confirm = row }) { Text("Konfirmasi penerimaan") }
                     }
                   }
                 }
               }
-              item { Text("Pembayaran online belum tersedia.", style = MaterialTheme.typography.bodySmall) }
+              if (!current.optBoolean("onlinePayments")) item { Text("Pembayaran online tidak aktif.", style = MaterialTheme.typography.bodySmall) }
             }
           }
           "Audit" -> {

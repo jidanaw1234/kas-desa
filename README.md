@@ -2,11 +2,26 @@
 
 Proyek portofolio pengelolaan kas desa dengan web Next.js dan aplikasi Android native (Kotlin, Jetpack Compose). Keduanya memakai API dan database SQLite yang sama.
 
-**Alur demo:** warga mengajukan pembayaran ke bendahara. Tagihan berstatus **Menunggu** sampai bendahara mengonfirmasi penerimaan. Warga kemudian melihat status **Lunas** dan saldo kas diperbarui. Pembayaran online tidak tersedia.
+**Alur demo:** warga mengajukan pembayaran ke bendahara. Tagihan berstatus **Menunggu** sampai bendahara mengonfirmasi penerimaan. Warga kemudian melihat status **Lunas** dan saldo kas diperbarui. Midtrans Snap bersifat opsional dan nonaktif secara default.
 
-[Unduh APK demo Android 8.0+](https://github.com/jidanaw1234/kas-desa/releases/tag/android-v1.0) · [Panduan menghubungkan APK ke backend lokal](android/README.md). Jalankan backend dengan data contoh sebelum masuk ke aplikasi.
+[Unduh APK Android 1.1 (prarilis)](https://github.com/jidanaw1234/kas-desa/releases/tag/android-v1.1-preview) · [Panduan menghubungkan APK ke backend lokal](android/README.md). Jalankan backend dengan data contoh sebelum masuk ke aplikasi.
 
 ## Menjalankan lokal
+
+### Pembayaran online opsional (Midtrans Snap)
+
+Tanpa konfigurasi, warga membayar melalui bendahara. Untuk mencoba checkout tanpa uang sungguhan:
+
+1. Siapkan akun **Midtrans Sandbox** dan backend uji dengan URL HTTPS publik. Atur `APP_ORIGIN` ke origin tersebut.
+2. Di `.env.local` server, atur `MIDTRANS_MODE=sandbox` dan `MIDTRANS_SERVER_KEY` ke **Server Key sandbox**. Mulai ulang backend. Jangan masukkan kunci ke GitHub, browser, atau APK.
+3. Atur **Payment Notification URL** merchant ke `https://DOMAIN-ANDA/api/payments/midtrans/notification`. Gunakan URL backend yang sama di pengaturan Server Android (versi 1.1 atau lebih baru).
+4. Masuk sebagai warga, buka tagihan **Belum bayar**, pilih **Bayar online**, dan bayar dengan simulator sandbox. Pastikan status menjadi **Lunas**, saldo bertambah sekali, dan tidak ada konfirmasi tunai untuk tagihan tersebut.
+
+Opsi produksi memerlukan approval merchant, backend HTTPS, dan Server Key produksi. Gunakan database terpisah untuk sandbox dan produksi. Jangan ganti mode/kunci saat masih ada pesanan terbuka. Biaya merchant dan pencairan ke bank tidak direkonsiliasi oleh aplikasi; saldo kas mencatat nominal bruto.
+
+Jika checkout terputus, pilih **Lanjutkan pembayaran** untuk memeriksa status dengan nomor pesanan yang sama. Jangan buat tagihan pengganti. Jika status masih tidak jelas, cocokkan nomor pesanan pada audit dengan dashboard merchant dan kirim ulang notifikasi. Status **Lunas** tidak berasal dari redirect browser. Pengembalian dana terverifikasi dibukukan sebagai pengeluaran tersendiri; tindakan refund dilakukan di Midtrans.
+
+### Backend lokal
 
 Memerlukan Node.js **22.13 atau lebih baru** dengan `node:sqlite`. Proyek ini diuji memakai Node.js 26.
 
@@ -53,10 +68,9 @@ Uji penerimaan pertama dapat meninggalkan transaksi yang dibatalkan beserta riwa
 
 ### Pembayaran online
 
-**QRIS, transfer otomatis, dan e-wallet belum terintegrasi.** API menolak metode online dengan HTTP 503.
-Frontend menampilkan pembayaran melalui bendahara, bukan QR palsu atau simulasi lunas.
+Pada checkout Snap, kanal pembayaran mengikuti pengaturan merchant. KasDesa tidak menyimpan detail alat pembayaran.
 Transfer yang sudah diterima di luar aplikasi dapat dicatat manual oleh bendahara.
-Aktivasi online membutuhkan pilihan penyedia, akun merchant, kredensial server, dan implementasi webhook terverifikasi.
+Alur provider diuji menggunakan respons simulasi dalam tes otomatis. Uji sandbox merchant diperlukan sebelum penggunaan nyata.
 
 ## API
 

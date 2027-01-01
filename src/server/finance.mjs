@@ -3,6 +3,7 @@ import { atomic, audit } from "./database.mjs";
 import { ApiError, date, integer, text, today } from "./validation.mjs";
 import { treasurer } from "./auth.mjs";
 import { totals } from "../lib/ledger.mjs";
+import { merchant } from "./midtrans.mjs";
 
 export function state(db, user) {
   const rows = db.prepare(`SELECT e.id, e.name, e.date, c.name category, c.id categoryId,
@@ -15,7 +16,7 @@ export function state(db, user) {
     audit: user.role === "Bendahara" ? db.prepare(`SELECT a.id, u.name actor, a.action,
       a.entry_id entryId, a.details, a.created_at createdAt FROM audit a
       JOIN users u ON u.id = a.actor_id ORDER BY a.id DESC LIMIT 100`).all() : [],
-    onlinePayments: false,
+    onlinePayments: Boolean(merchant()),
   };
 }
 
@@ -84,6 +85,7 @@ export function requestPayment(db, user, input) {
   return atomic(db, () => {
     const row = entry(db, input.id);
     if (row.user_id !== user.id) throw new ApiError(403, "Anda hanya boleh membayar tagihan sendiri.");
+    if (row.method === "Midtrans") throw new ApiError(409, "Pembayaran dikelola Midtrans.");
     if (input.method !== "Bendahara") throw new ApiError(503, "Pembayaran online belum dikonfigurasi. Silakan bayar melalui bendahara.");
     if (row.status === "Menunggu" || row.status === "Lunas") return { id: row.id };
     if (row.status !== "Belum bayar") throw new ApiError(409, "Tagihan sudah dibatalkan.");
@@ -97,6 +99,7 @@ export function transition(db, user, id, action, input) {
   treasurer(user);
   return atomic(db, () => {
     const row = entry(db, id);
+    if (row.method === "Midtrans") throw new ApiError(409, "Pembayaran dikelola Midtrans.");
     if (action === "confirm") {
       if (row.status === "Lunas") return { id };
       if (!row.user_id || !["Belum bayar", "Menunggu"].includes(row.status)) throw new ApiError(409, "Transaksi tidak dapat dikonfirmasi.");

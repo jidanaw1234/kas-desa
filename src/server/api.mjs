@@ -2,6 +2,7 @@ import { atomic, audit } from "./database.mjs";
 import { ApiError, readBody, text } from "./validation.mjs";
 import { cookieToken, createUser, currentUser, digest, limit, login, sessionCookie, treasurer } from "./auth.mjs";
 import { createEntry, createObligation, requestPayment, state, transition } from "./finance.mjs";
+import { checkout, notify } from "./midtrans.mjs";
 
 export function createHandler(db) {
   return async function handle(request) {
@@ -15,6 +16,7 @@ export function createHandler(db) {
       if (process.env.NODE_ENV === "production" && !appOrigin) throw new ApiError(503, "Alamat aplikasi belum dikonfigurasi.");
       const secure = process.env.COOKIE_SECURE === "true" || appOrigin?.startsWith("https:") || url.protocol === "https:";
       if (request.method === "POST") {
+        if (path === "payments/midtrans/notification") return reply(await notify(db, await readBody(request)));
         const origin = appOrigin || url.origin;
         if (request.headers.get("origin") !== origin) throw new ApiError(403, "Asal permintaan tidak diizinkan.");
         const input = await readBody(request);
@@ -24,6 +26,7 @@ export function createHandler(db) {
         }
         const user = currentUser(db, request);
         limit(db, `write:${user.id}`, 120, 60000);
+        if (path === "payments/checkout") return reply(await checkout(db,user,input.id));
         if (path === "auth/logout") {
           db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(digest(cookieToken(request)));
           return reply({ ok: true }, 200, { "Set-Cookie": sessionCookie("", secure, true) });

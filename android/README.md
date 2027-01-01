@@ -20,4 +20,4 @@ APK publik membutuhkan backend HTTPS dan pengujian keamanan sebelum digunakan.
 Pada layar masuk, ketuk **Server** untuk mengganti koneksi USB dengan origin
 HTTPS milik desa. Nilainya harus cocok dengan `APP_ORIGIN` pada backend.
 HTTP hanya diizinkan untuk localhost melalui USB, bukan untuk Wi-Fi.
-Pembayaran online belum tersedia.
+Sejak versi 1.1, tombol **Bayar online** muncul bila backend mengaktifkan Midtrans. Lihat [panduan sandbox](../README.md#pembayaran-online-opsional-midtrans-snap). Server Key tidak diperlukan di Android.
