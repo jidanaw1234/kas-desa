@@ -41,6 +41,19 @@ export function openDatabase(filename = process.env.DATABASE_PATH || resolve("da
     );
     CREATE UNIQUE INDEX IF NOT EXISTS unique_obligation ON entries(user_id, category_id, period)
       WHERE user_id IS NOT NULL AND status != 'Dibatalkan';
+    CREATE TABLE IF NOT EXISTS snap_orders (
+      order_id TEXT PRIMARY KEY, entry_id INTEGER NOT NULL REFERENCES entries(id),
+      mode TEXT NOT NULL, amount INTEGER NOT NULL, url TEXT,
+      state TEXT NOT NULL CHECK(state IN ('active','paid','closed'))
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS active_snap_order ON snap_orders(entry_id) WHERE state='active';
+    CREATE TABLE IF NOT EXISTS snap_checkout_cache (
+      order_id TEXT PRIMARY KEY REFERENCES snap_orders(order_id), lease_until INTEGER NOT NULL,
+      created_at INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS snap_adjustments (
+      order_id TEXT PRIMARY KEY REFERENCES snap_orders(order_id), refunded INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS audit (
       id INTEGER PRIMARY KEY, actor_id INTEGER NOT NULL REFERENCES users(id),
       action TEXT NOT NULL, entry_id INTEGER REFERENCES entries(id),

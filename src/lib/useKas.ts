@@ -20,6 +20,11 @@ async function request(path: string, input?: Record<string, unknown>) {
   return result;
 }
 
+export async function openCheckout(id: number) {
+  const { url } = await request("payments/checkout", { id });
+  if (url) window.location.assign(url);
+}
+
 export function useKas() {
   const [data, setData] = useState<AppState | null>(null);
   const [loading, setLoading] = useState(true);

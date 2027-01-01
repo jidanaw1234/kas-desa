@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, ArrowRight, Building2, Check, ChevronDown, Download, Eye, FileText, LayoutDashboard, ListFilter, Menu, Plus, RefreshCw, ShieldCheck, Tags, Users, Wallet, X, LogOut, Settings, History } from "lucide-react";
 import { localDate, periodLabel, type Transaction } from "../lib/data";
 import { csv, rupiah, totals } from "../lib/ledger.mjs";
-import { useKas } from "../lib/useKas";
+import { openCheckout, useKas } from "../lib/useKas";
 import { TransactionTable } from "../components/TransactionTable";
 import { EntryDialog } from "../components/EntryDialog";
 import { CashChart } from "../components/CashChart";
@@ -29,6 +29,13 @@ export default function Home() {
   const [mobile, setMobile] = useState(false);
   const [toast, setToast] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [opening, setOpening] = useState(false);
+  async function payOnline(id: number) {
+    setOpening(true);
+    try { await openCheckout(id); await refresh(); }
+    catch (e) { setToast(e instanceof Error ? e.message : "Checkout gagal dibuka."); await refresh(); }
+    finally { setOpening(false); }
+  }
   if (loading) return <div className="loading-screen" role="status"><Building2 size={32} /><h1>Memuat KasDesa...</h1><p>Menghubungkan ke server.</p></div>;
   if (!data) return <>{error && <div className="connection-error" role="alert">{error}<button className="button secondary" onClick={() => void refresh()}>Coba lagi</button></div>}<LoginForm login={async (username, password) => { setPage("Ringkasan"); setDialog(null); setAction(null); setToast(""); await login(username, password); }} /></>;
   const { user, rows, categories } = data;
@@ -53,7 +60,7 @@ export default function Home() {
     setToast("Laporan CSV berhasil diunduh.");
   };
   const save: typeof mutate = async (path, input) => { await mutate(path, input); setToast("Perubahan berhasil disimpan di server."); };
-  const pending = rows.filter(r => r.userId !== null && ["Belum bayar", "Menunggu"].includes(r.status));
+  const pending = rows.filter(r => r.method !== "Midtrans" && r.userId !== null && ["Belum bayar", "Menunggu"].includes(r.status));
   return <div className="app">
     <a href="#main" className="skip-link">Lewati ke konten</a>
     {mobile && <button className="sidebar-backdrop" aria-label="Tutup navigasi" onClick={() => setMobile(false)} />}
@@ -84,7 +91,19 @@ export default function Home() {
         {page === "Kategori" ? <CategoryPanel categories={categories} rows={periodRows} isTreasurer={isTreasurer} mutate={save} /> :
           page === "Kelola desa" && isTreasurer ? <AdminPanel data={data} mutate={save} /> :
           page === "Riwayat audit" && isTreasurer ? <section className="panel"><div className="panel-heading"><div><h2>Riwayat perubahan</h2><p>100 aktivitas terakhir. Riwayat lengkap tersimpan di database.</p></div></div><div className="table-scroll"><table><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Transaksi</th><th>Rincian</th></tr></thead><tbody>{data.audit.map(a => <tr key={a.id}><td>{new Date(a.createdAt).toLocaleString("id-ID")}</td><td>{a.actor}</td><td>{a.action}</td><td>{a.entryId ? `#${a.entryId}` : "—"}</td><td className="audit-details">{a.details}</td></tr>)}</tbody></table></div>{!data.audit.length && <p className="empty">Belum ada perubahan tercatat.</p>}</section> : <>
-            {page === "Pembayaran warga" && !isTreasurer && <section className="my-bills"><h2>Tagihan Anda · {label}</h2>{mine.length ? mine.map(row => <div className="payment-callout" key={row.id}><div><h2>{row.category}</h2><p>{rupiah(row.amount)} · {row.status}</p></div><button className="button primary" disabled={row.status !== "Belum bayar"} onClick={() => setDialog(row)}>{row.status === "Belum bayar" ? "Bayar ke bendahara" : row.status === "Lunas" ? "Sudah lunas" : "Menunggu konfirmasi"}<ArrowRight size={16} /></button></div>) : <p className="empty">Tidak ada tagihan untuk Anda pada periode ini.</p>}<p className="muted">Pembayaran online belum tersedia. Pembayaran melalui bendahara sudah terhubung ke database.</p></section>}
+            {page === "Pembayaran warga" && !isTreasurer && <section className="my-bills">
+              <h2>Tagihan Anda · {label}</h2>
+              {mine.map(row => <div className="payment-callout" key={row.id}>
+                <div><h2>{row.category}</h2><p>{rupiah(row.amount)} · {row.status}</p></div>
+                {row.status === "Belum bayar" && <button className="button secondary" disabled={opening} onClick={() => setDialog(row)}>Bayar ke bendahara</button>}
+                {data.onlinePayments && (row.status === "Belum bayar" || (row.status === "Menunggu" && row.method === "Midtrans")) &&
+                  <button className="button primary" disabled={opening} onClick={() => void payOnline(row.id)}>
+                    {row.status === "Menunggu" ? "Lanjutkan pembayaran" : "Bayar online"}
+                  </button>}
+              </div>)}
+              {!mine.length && <p className="empty">Tidak ada tagihan untuk Anda pada periode ini.</p>}
+              {!data.onlinePayments && <p className="muted">Pembayaran online tidak aktif.</p>}
+            </section>}
             {page === "Laporan" && <div className="report-summary"><span>Pemasukan <strong>{rupiah(sum.income)}</strong></span><span>Pengeluaran <strong>{rupiah(sum.expense)}</strong></span><span>Selisih periode <strong>{rupiah(sum.balance)}</strong></span></div>}
             <section className="panel transactions"><div className="panel-heading"><div><h2>{page === "Pembayaran warga" ? "Daftar pembayaran warga" : page === "Laporan" ? "Rincian laporan" : "Aktivitas transaksi"}</h2><p>Setiap rupiah tercatat, setiap kontribusi berarti.</p></div>{isTreasurer ? <button className="button primary" onClick={() => setDialog("entry")}><Plus size={16} />Catat transaksi</button> : <span className="subtle-tag"><Eye size={14} />Akses transparansi</span>}</div>
               <div className="type-tabs" aria-label="Filter jenis transaksi">{["", "Pemasukan", "Pengeluaran"].map(value => <button key={value} className={kind === value ? "selected" : ""} aria-pressed={kind === value} onClick={() => setKind(value)}>{value || "Semua transaksi"}</button>)}<ListFilter size={17} /></div>
