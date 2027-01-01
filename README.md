@@ -1,81 +1,61 @@
 # KasDesa
 
-Proyek portofolio pengelolaan kas desa dengan web Next.js dan aplikasi Android native (Kotlin, Jetpack Compose). Keduanya memakai API dan database SQLite yang sama.
+KasDesa adalah proyek portofolio untuk transparansi kas dan tagihan warga. Proyek mencakup web Next.js dan aplikasi Android native Kotlin/Jetpack Compose. Kedua klien memakai API dan database SQLite yang sama.
 
-**Alur demo:** warga mengajukan pembayaran ke bendahara. Tagihan berstatus **Menunggu** sampai bendahara mengonfirmasi penerimaan. Warga kemudian melihat status **Lunas** dan saldo kas diperbarui. Midtrans Snap bersifat opsional dan nonaktif secara default.
+Warga dapat melihat transaksi, mengajukan pembayaran, dan melihat status tagihan. Bendahara mengelola warga dan tagihan, mencatat transaksi, serta mengonfirmasi pembayaran. Midtrans Snap opsional dan nonaktif secara default. Pembayaran online hanya dianggap lunas setelah server memverifikasi status Midtrans; pembayaran tunai tetap tersedia.
 
-[Unduh APK Android 1.1 (prarilis)](https://github.com/jidanaw1234/kas-desa/releases/tag/android-v1.1-preview) · [Panduan menghubungkan APK ke backend lokal](android/README.md). Jalankan backend dengan data contoh sebelum masuk ke aplikasi.
+> **Demo portofolio, bukan layanan kas resmi.** Integrasi Midtrans sudah memiliki tes otomatis dengan provider simulasi, tetapi belum diuji dengan akun merchant sandbox atau pembayaran sungguhan.
+
+[Unduh APK Android 1.1 (prarilis)](https://github.com/jidanaw1234/kas-desa/releases/tag/android-v1.1-preview) · [Panduan Android](android/README.md)
+
+## Fitur
+
+- Web dan Android native berbagi API dan SQLite.
+- Login warga/bendahara; pemeriksaan peran dan kepemilikan dilakukan server.
+- Tagihan per periode, pembayaran bendahara, kategori pemasukan/pengeluaran, dan audit.
+- Filter transaksi, ringkasan saldo, grafik web, dan ekspor CSV.
+- Midtrans Snap opsional: checkout terhosting, verifikasi status sisi server, serta pencegahan pelunasan ganda.
 
 ## Menjalankan lokal
 
-### Pembayaran online opsional (Midtrans Snap)
-
-Tanpa konfigurasi, warga membayar melalui bendahara. Untuk mencoba checkout tanpa uang sungguhan:
-
-1. Siapkan akun **Midtrans Sandbox** dan backend uji dengan URL HTTPS publik. Atur `APP_ORIGIN` ke origin tersebut.
-2. Di `.env.local` server, atur `MIDTRANS_MODE=sandbox` dan `MIDTRANS_SERVER_KEY` ke **Server Key sandbox**. Mulai ulang backend. Jangan masukkan kunci ke GitHub, browser, atau APK.
-3. Atur **Payment Notification URL** merchant ke `https://DOMAIN-ANDA/api/payments/midtrans/notification`. Gunakan URL backend yang sama di pengaturan Server Android (versi 1.1 atau lebih baru).
-4. Masuk sebagai warga, buka tagihan **Belum bayar**, pilih **Bayar online**, dan bayar dengan simulator sandbox. Pastikan status menjadi **Lunas**, saldo bertambah sekali, dan tidak ada konfirmasi tunai untuk tagihan tersebut.
-
-Opsi produksi memerlukan approval merchant, backend HTTPS, dan Server Key produksi. Gunakan database terpisah untuk sandbox dan produksi. Jangan ganti mode/kunci saat masih ada pesanan terbuka. Biaya merchant dan pencairan ke bank tidak direkonsiliasi oleh aplikasi; saldo kas mencatat nominal bruto.
-
-Jika checkout terputus, pilih **Lanjutkan pembayaran** untuk memeriksa status dengan nomor pesanan yang sama. Jangan buat tagihan pengganti. Jika status masih tidak jelas, cocokkan nomor pesanan pada audit dengan dashboard merchant dan kirim ulang notifikasi. Status **Lunas** tidak berasal dari redirect browser. Pengembalian dana terverifikasi dibukukan sebagai pengeluaran tersendiri; tindakan refund dilakukan di Midtrans.
-
-### Backend lokal
-
-Memerlukan Node.js **22.13 atau lebih baru** dengan `node:sqlite`. Proyek ini diuji memakai Node.js 26.
+Memerlukan Node.js **22.13 atau lebih baru** dengan `node:sqlite`.
 
 ```sh
 npm ci
-```
-
-Salin `.env.example` ke `.env.local`, lalu:
-
-```sh
+cp .env.example .env.local
 npm run db:setup
 npm run dev
 ```
 
-Buka **http://localhost:3000**. `APP_ORIGIN` harus sama persis dengan alamat browser, tanpa garis miring penutup.
-Untuk pengujian di ponsel melalui LAN, ubah `APP_ORIGIN` ke alamat LAN server, lalu gunakan alamat itu di semua browser.
-
-### Akun awal
-
-`db:setup` membuat satu bendahara (`bendahara`), dua warga contoh (`warga`, `warga2`), serta tagihan contoh Rp50.000.
-Setiap akun mendapat kata sandi acak. Lihat **`.local/accounts.json`** pada komputer server.
-File kredensial dan database diabaikan Git dan tidak disajikan ke browser.
+Buka `http://localhost:3000`. `APP_ORIGIN` harus sama persis dengan alamat browser, tanpa garis miring penutup.
 Perintah setup tidak menimpa database yang sudah memiliki pengguna.
 
-Data awal adalah data latihan, bukan catatan kas resmi. Jangan membagikan akun bendahara kepada warga.
-Uji penerimaan pertama dapat meninggalkan transaksi yang dibatalkan beserta riwayat audit; transaksi tersebut tidak masuk saldo.
+### Akun demo
 
-## Fitur terhubung
+Setup membuat akun bendahara `bendahara`, akun warga `warga` dan `warga2`, serta tagihan Rp50.000 untuk setiap warga. Setiap akun mendapat kata sandi acak; lihat `.local/accounts.json` di komputer server.
 
-- Login dan logout dengan cookie HttpOnly, SameSite Strict, masa sesi 8 jam.
-- Kata sandi di-hash memakai `node:crypto` scrypt. Database hanya menyimpan hash token sesi.
-- Akses bendahara diperiksa server pada setiap mutasi, bukan berdasarkan tombol di frontend.
-- Warga dapat melihat nama, nominal, kategori, tanggal, dan status pembayaran warga lain.
-- Warga hanya dapat mengajukan pembayaran untuk tagihan milik akun sendiri.
-- Bendahara mendaftarkan warga, menambah kategori, dan membuat tagihan per periode.
-- Pembayaran melalui bendahara: pengajuan warga, konfirmasi penerimaan dana, atau penolakan dengan alasan.
-- Bendahara dapat melunasi tagihan langsung jika warga datang tanpa pengajuan di aplikasi.
-- Pencatatan pemasukan/pengeluaran lain, filter periode, grafik, serta ekspor CSV.
-- Saldo hanya menghitung transaksi lunas; saldo dashboard mencakup semua periode.
-- Koreksi melalui pembatalan beralasan. Nilai awal dan jejak audit tidak dihapus.
-- Permintaan transaksi berulang dengan ID yang sama tidak menggandakan saldo.
-- Tagihan aktif unik untuk kombinasi warga, kategori, dan periode.
-- Database tetap tersimpan setelah refresh atau server dimulai ulang.
+Kredensial dan database diabaikan Git. Data ini hanya untuk latihan, bukan catatan kas resmi. Jangan bagikan akun bendahara.
 
-### Pembayaran online
+### APK Android
 
-Pada checkout Snap, kanal pembayaran mengikuti pengaturan merchant. KasDesa tidak menyimpan detail alat pembayaran.
-Transfer yang sudah diterima di luar aplikasi dapat dicatat manual oleh bendahara.
-Alur provider diuji menggunakan respons simulasi dalam tes otomatis. Uji sandbox merchant diperlukan sebelum penggunaan nyata.
+APK 1.1 berstatus prarilis. Jalankan backend dahulu. Untuk uji USB, hubungkan perangkat dengan ADB lalu jalankan `adb reverse tcp:3000 tcp:3000`. Lihat [panduan Android](android/README.md). Akses tanpa USB membutuhkan backend HTTPS yang dapat dijangkau perangkat.
+
+## Pembayaran online opsional (Midtrans Snap)
+
+Tanpa konfigurasi, warga membayar melalui bendahara. Untuk uji sandbox tanpa uang sungguhan:
+
+1. Siapkan akun Midtrans Sandbox dan backend uji yang dapat dijangkau melalui HTTPS publik. Set `APP_ORIGIN` ke origin backend tersebut.
+2. Di `.env.local` server, set `MIDTRANS_MODE=sandbox` dan `MIDTRANS_SERVER_KEY` ke Server Key sandbox. Mulai ulang backend. Jangan commit kunci atau memasukkannya ke browser dan APK.
+3. Atur **Payment Notification URL** merchant ke `https://DOMAIN-ANDA/api/payments/midtrans/notification`. Masukkan origin backend HTTPS yang sama di pengaturan Server Android.
+4. Masuk sebagai warga, pilih **Bayar online**, dan selesaikan pembayaran di sandbox. Kembali ke aplikasi dan periksa status serta saldo.
+
+Checkout menggunakan Server Key di backend. Redirect browser tidak menandai tagihan lunas; server memeriksa pesanan, nominal, mata uang, dan status Midtrans. Tagihan online yang menunggu tidak dapat dilunasi lewat jalur tunai. Checkout yang sama bisa dilanjutkan setelah aplikasi kembali aktif.
+
+Setelan produksi memerlukan persetujuan merchant, backend HTTPS, dan Server Key produksi. Pisahkan database sandbox dan produksi. Jangan mengganti mode atau kunci saat pesanan masih terbuka. Refund dilakukan di Midtrans dan refund terverifikasi dicatat sebagai pengeluaran. Saldo mencatat nominal bruto; biaya merchant dan pencairan bank tidak direkonsiliasi aplikasi.
 
 ## API
 
-Semua POST menggunakan JSON dan memerlukan header `Origin` yang cocok dengan `APP_ORIGIN`.
-Selain login, semua endpoint membutuhkan cookie sesi.
+Endpoint aplikasi menerima JSON. POST aplikasi memakai header `Origin` yang cocok dengan `APP_ORIGIN` dan membutuhkan sesi selain login. Notifikasi Midtrans tidak memakai sesi browser; backend memvalidasi signature lalu memeriksa status pesanan melalui API Midtrans.
 
 | Metode | Endpoint | Akses / fungsi |
 | --- | --- | --- |
@@ -86,6 +66,8 @@ Selain login, semua endpoint membutuhkan cookie sesi.
 | POST | `/api/categories` | Bendahara: tambah kategori |
 | POST | `/api/obligations` | Bendahara: buat tagihan |
 | POST | `/api/payments` | Warga: ajukan pembayaran tagihan sendiri |
+| POST | `/api/payments/checkout` | Warga: buat atau lanjutkan checkout Midtrans jika aktif |
+| POST | `/api/payments/midtrans/notification` | Midtrans: verifikasi dan rekonsiliasi notifikasi |
 | POST | `/api/transactions` | Bendahara: catat dana diterima/dikeluarkan |
 | POST | `/api/transactions/:id/confirm` | Bendahara: konfirmasi penerimaan |
 | POST | `/api/transactions/:id/reject` | Bendahara: tolak pengajuan dengan alasan |
@@ -105,6 +87,7 @@ npm audit --omit=dev
 
 Tes backend memakai database terisolasi dan mencakup otorisasi, kepemilikan tagihan, validasi,
 pencegahan duplikasi, saldo, pembatalan, audit, persistensi, sesi, pembatasan login, serta CSRF.
+Tes Midtrans memakai provider simulasi, bukan koneksi ke akun merchant sandbox.
 
 ## Penyimpanan dan deployment
 
